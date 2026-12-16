@@ -80,3 +80,44 @@ Zgodnie ze standardem `wellmanifest/nohardcode`, wybór aktywnego profilu modelu
    - telemetrii sprzętowej hosta (`Darwin + arm64` $\rightarrow$ `laya-mlx`; `CUDA GPU` $\rightarrow$ `kev` lub `clef-flash`; `CPU-only`),
    - języka zapytania oraz liczby kandydatów (`> 64` kandydatów na CPU $\rightarrow$ `nanojev`; język `pl`/`multilingual` $\rightarrow$ `laya`; język `en` $\le 128$ opcji $\rightarrow$ `gliner2.5-decide`; ultraniskie zużycie RAM na CPU $\rightarrow$ `jevos`).
 2. W przypadku braku zdalnego serwera HTTP System One (`SYSTEM_ONE_ENDPOINT`), silnik **MUSI** zapewnić deterministyczny, bezgeneracyjny skorer lokalny (*zero-generation local logit/affinity scorer*) zachowujący identyczny kontrakt schematu `wellmanifest.system-one-decision/v1`.
+
+## Interoperacyjność decyzji v2
+
+Nowe połączenia między usługami używają `wellmanifest.system-one-decision/v2`.
+Właścicielem [schematu](https://wellmanifest.org/schemas/nl-dsl-llm/system-one-decision-v2.schema.json)
+jest `wellmanifest/nl-dsl-llm`. Konsument wiąże lokalną kopię z zatwierdzoną
+rewizją i odciskiem SHA-256. Identyfikator schematu nie uruchamia pobierania.
+Dotychczasowe pytania System One i ich rozkłady pozostają formatem wejściowym v1.
+Konwerter `standard.decision_v2.convert_v1` otrzymuje lokalny plik
+`schemas/system-one-decision.schema.json` profilu URI oraz listę dopuszczonych URI.
+Samo pole `schema` dawnej odpowiedzi nie rozróżnia profili DSL i URI.
+
+Wynik `proposed` zawiera wybraną operację z katalogu i ryzyko 1–3.
+`blocked`, `clarify` i `unsupported` zawierają powód i nie wskazują operacji.
+Każdy wynik ma `execution_allowed=false`. Dopiero wykonawca sprawdza aktualny
+kontrakt, argumenty, skutki i zgodę dla konkretnego celu. Odmowa i negacja
+zamykają próbę. W profilu semantic-v1 obowiązuje zachowanie oryginalnego
+tekstu Unicode. Dopasowanie leksykalne NUL-001 jest ścieżką profilu
+deterministycznego. Żaden profil nie może zastępować brakujących danych domysłem.
+
+### NUL-022. Odświeżanie pomiarów po błędzie
+
+1. Klucz wyniku obejmuje rewizję modelu i zbioru prób, język, skrót katalogu,
+   modalność, możliwości sprzętu i transport. Zmiana klucza lub wygaśnięcie
+   wyniku wymaga nowych pomiarów. Rejestrować czas ważności, przyczynę,
+   wersję i wyniki prób bez poświadczeń i treści użytkownika.
+2. Po błędzie inferencji, niepoprawnym formacie odpowiedzi lub niedostępności
+   transportu przed wysłaniem zapisu wolno odświeżyć pomiary pozostałych
+   dopuszczonych tras raz na generację. Jedna próba współbieżna pełni rolę
+   koordynatora. Pozostałe czekają w granicach budżetu albo wstrzymują działanie.
+3. Na syntetycznych próbkach PL i EN porównywać operację, typowane argumenty,
+   negację, brak celu i odmowę. Każda próba krytyczna musi przejść. Przy
+   równoważnej jakości porównać p95 i koszt. Ponowić samo planowanie najwyżej
+   jeden raz. Brak zwycięzcy oznacza wstrzymanie i okres oczekiwania.
+4. Odmowa uprawnień, wymagane logowanie i brak danych nie uruchamiają
+   zmiany trasy. Po utracie odpowiedzi na zapis najpierw ustalić skutek
+   przez odczyt. Wznowienie korzysta z tożsamości poprzedniej operacji.
+   Wynik benchmarku nie nadaje uprawnień zgodnie z URIBENCH-SSOT-003.
+5. Test zgodności odtwarza błąd przed wysłaniem, odmowę zgody, utratę
+   odpowiedzi po wysłaniu i kolejny błąd zwycięzcy. Liczba powtórzonych
+   zapisów w każdym przypadku wynosi zero.
