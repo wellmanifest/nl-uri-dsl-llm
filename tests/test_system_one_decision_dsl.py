@@ -282,3 +282,13 @@ def test_system_one_decision_schema_validates_envelope_and_constraints():
         )
         with pytest.raises(ValueError, match="do not sum to 1.0"):
             validate_system_one_decision_envelope(bad_instance, schema)
+
+
+@pytest.mark.parametrize("part", ["%2fhost", "host/p%20th", "host/a?q=%2B", "host/a#%ff"])
+def test_action_uri_escape_validation_without_optional_format_checker(part):
+    schema = json.loads((SCHEMA_DIR / "system-one-decision.schema.json").read_text())
+    validator = jsonschema.Draft202012Validator(schema["$defs"]["actionUri"])
+    assert validator.is_valid("proc://" + part)
+    for malformed in ("%", "%0", "%g0", "%0x", "%%20"):
+        prefix, escape = part.split("%")
+        assert not validator.is_valid("proc://" + prefix + malformed + escape[2:])
