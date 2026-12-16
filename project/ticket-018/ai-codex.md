@@ -1,0 +1,1 @@
+SESSION_EXECUTION_AUTHORIZATION 2026-12-16. Owner requested implementation and testing of NL/API standards and consumer fixes. Specify decision v2 import, refresh budgets and safe stop conditions for NL routing.
